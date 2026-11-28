@@ -106,107 +106,112 @@ class _WebBookingList extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: bookings.length,
-      itemBuilder: (_, i) {
-        final booking = bookings[i];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1140),
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          itemCount: bookings.length,
+          itemBuilder: (_, i) {
+            final booking = bookings[i];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      backgroundColor: AppColors.primaryLight,
-                      child: Text(booking.studentName[0].toUpperCase(),
-                          style: const TextStyle(color: AppColors.primaryDark)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(booking.studentName,
-                              style: Theme.of(context).textTheme.titleLarge),
-                          Text(booking.studentEmail,
-                              style: Theme.of(context).textTheme.bodyMedium),
-                        ],
-                      ),
-                    ),
-                    StatusChip(status: booking.status),
-                  ],
-                ),
-                const Divider(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _WebDetailItem(
-                            label: 'Hostel',
-                            value: booking.hostelName,
-                          ),
-                          _WebDetailItem(
-                            label: 'Check-in',
-                            value: DateFormat('MMM dd, yyyy')
-                                .format(booking.checkInDate),
-                          ),
-                          _WebDetailItem(
-                            label: 'Check-out',
-                            value: DateFormat('MMM dd, yyyy')
-                                .format(booking.checkOutDate),
-                          ),
-                          _WebDetailItem(
-                            label: 'Total',
-                            value: 'PKR ${booking.totalAmount.toStringAsFixed(0)}',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (showActions &&
-                    booking.status == AppConstants.bookingPending) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _showWebResponseDialog(context, booking, false, ctrl),
-                          icon: const Icon(Icons.close, color: AppColors.error),
-                          label: const Text('Reject'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: AppColors.primaryLight,
+                          child: Text(booking.studentName[0].toUpperCase(),
+                              style: const TextStyle(color: AppColors.primaryDark)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(booking.studentName,
+                                  style: Theme.of(context).textTheme.titleLarge),
+                              Text(booking.studentEmail,
+                                  style: Theme.of(context).textTheme.bodyMedium),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () =>
-                              _showWebResponseDialog(context, booking, true, ctrl),
-                          icon: const Icon(Icons.check, size: 16),
-                          label: const Text('Accept'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.success,
+                        StatusChip(status: booking.status),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _WebDetailItem(
+                                label: 'Hostel',
+                                value: booking.hostelName,
+                              ),
+                              _WebDetailItem(
+                                label: 'Check-in',
+                                value: DateFormat('MMM dd, yyyy')
+                                    .format(booking.checkInDate),
+                              ),
+                              _WebDetailItem(
+                                label: 'Check-out',
+                                value: DateFormat('MMM dd, yyyy')
+                                    .format(booking.checkOutDate),
+                              ),
+                              _WebDetailItem(
+                                label: 'Total',
+                                value: 'PKR ${booking.totalAmount.toStringAsFixed(0)}',
+                              ),
+                            ],
                           ),
                         ),
+                      ],
+                    ),
+                    if (showActions &&
+                        booking.status == AppConstants.bookingPending) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _showWebResponseDialog(context, booking, false, ctrl),
+                              icon: const Icon(Icons.close, color: AppColors.error),
+                              label: const Text('Reject'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                                side: const BorderSide(color: AppColors.error),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  _showWebResponseDialog(context, booking, true, ctrl),
+                              icon: const Icon(Icons.check, size: 16),
+                              label: const Text('Accept'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 

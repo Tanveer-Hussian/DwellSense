@@ -52,72 +52,77 @@ class OwnerComplaintsScreen extends StatelessWidget {
           );
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: complaints.length,
-          itemBuilder: (_, i) {
-            final c = complaints[i];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1140),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              itemCount: complaints.length,
+              itemBuilder: (_, i) {
+                final c = complaints[i];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(c.title,
-                              style: Theme.of(context).textTheme.titleLarge),
-                        ),
-                        StatusChip(status: c.status),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text('by ${c.studentName} · ${c.hostelName}',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                    const Divider(height: 20),
-                    Text(c.description),
-                    if (c.ownerResponse != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.2)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Row(
                           children: [
-                            const Text('Your Response:',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
-                                    fontSize: 12)),
-                            Text(c.ownerResponse!),
+                            Expanded(
+                              child: Text(c.title,
+                                  style: Theme.of(context).textTheme.titleLarge),
+                            ),
+                            StatusChip(status: c.status),
                           ],
                         ),
-                      ),
-                    ],
-                    if (c.status != AppConstants.complaintResolved) ...[
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () =>
-                              _showWebRespondDialog(context, c, ctrl),
-                          icon: const Icon(Icons.reply_outlined, size: 16),
-                          label: const Text('Respond'),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
+                        const SizedBox(height: 4),
+                        Text('by ${c.studentName} · ${c.hostelName}',
+                            style: Theme.of(context).textTheme.bodyMedium),
+                        const Divider(height: 20),
+                        Text(c.description),
+                        if (c.ownerResponse != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: AppColors.primary.withValues(alpha: 0.2)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Your Response:',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primary,
+                                        fontSize: 12)),
+                                Text(c.ownerResponse!),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (c.status != AppConstants.complaintResolved) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  _showWebRespondDialog(context, c, ctrl),
+                              icon: const Icon(Icons.reply_outlined, size: 16),
+                              label: const Text('Respond'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         );
       }),
     );

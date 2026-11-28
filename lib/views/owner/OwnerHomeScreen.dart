@@ -1,6 +1,8 @@
 // lib/views/owner/owner_home_screen.dart
 // ─────────────────────────────────────────────────────────────────────────────
-// Hostel owner's shell screen with persistent bottom navigation bar.
+// Hostel owner's shell screen with:
+//   • Persistent left WebSidebarShell on Web / Desktop
+//   • Persistent bottom navigation bar on Mobile
 // Tab 0: Listings   Tab 1: Bookings   Tab 2: Complaints
 // Tab 3: Messages   Tab 4: Profile
 // FR-3.x, FR-5.2, FR-7.2
@@ -12,6 +14,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fyp/routes/AppRoutes.dart';
 import 'package:fyp/utils/AppColors.dart';
 import 'package:fyp/utils/AppConstants.dart';
+import 'package:fyp/utils/Responsive.dart';
+import 'package:fyp/views/shared%20Widgets/WebSidebarShell.dart';
 import 'package:get/get.dart';
 import 'package:fyp/controllers/AuthController.dart';
 import 'package:fyp/controllers/HostelController.dart';
@@ -36,6 +40,34 @@ class OwnerHomeScreen extends StatefulWidget {
 class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   late int _currentIndex;
 
+  static const _webNavItems = [
+    SidebarNavItem(
+      icon: Icons.dashboard_outlined,
+      activeIcon: Icons.dashboard_rounded,
+      label: 'Dashboard',
+    ),
+    SidebarNavItem(
+      icon: Icons.book_outlined,
+      activeIcon: Icons.book_rounded,
+      label: 'Bookings',
+    ),
+    SidebarNavItem(
+      icon: Icons.report_problem_outlined,
+      activeIcon: Icons.report_problem_rounded,
+      label: 'Complaints',
+    ),
+    SidebarNavItem(
+      icon: Icons.chat_bubble_outline_rounded,
+      activeIcon: Icons.chat_bubble_rounded,
+      label: 'Messages',
+    ),
+    SidebarNavItem(
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Profile',
+    ),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +77,12 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isWide = Responsive.isWide(context);
+    final authCtrl = Get.find<AuthController>();
+    final notifCtrl = Get.isRegistered<NotificationController>()
+        ? Get.find<NotificationController>()
+        : null;
+
     final List<Widget> tabs = [
       _OwnerListingsTab(
         onNavigateTab: (index) {
@@ -61,6 +99,23 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             ),
     ];
 
+    // ── Web layout: sidebar shell (matching Student & Admin panels) ────────
+    if (isWide) {
+      return Obx(() => WebSidebarShell(
+            currentIndex: _currentIndex,
+            onTap: (i) => setState(() => _currentIndex = i),
+            items: _webNavItems,
+            userName: authCtrl.currentUser.value?.name ?? 'Hostel Owner',
+            roleLabel: 'Owner Panel',
+            notificationCount: notifCtrl?.unreadCount.value ?? 0,
+            body: IndexedStack(
+              index: _currentIndex,
+              children: tabs,
+            ),
+          ));
+    }
+
+    // ── Mobile layout (100% preserved as-is for App) ───────────────────────
     return Scaffold(
       body: PopScope(
         canPop: _currentIndex == 0,
@@ -110,12 +165,599 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 }
 
 // ── Tab 0: Listings Tab ────────────────────────────────────────────────────
-class _OwnerListingsTab extends StatelessWidget {
+class _OwnerListingsTab extends StatefulWidget {
   final ValueChanged<int>? onNavigateTab;
   const _OwnerListingsTab({this.onNavigateTab});
 
   @override
+  State<_OwnerListingsTab> createState() => _OwnerListingsTabState();
+}
+
+class _OwnerListingsTabState extends State<_OwnerListingsTab> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _selectedFilter = 'all'; // 'all' | 'approved' | 'pending' | 'available'
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isWide = Responsive.isWide(context);
+    if (isWide) {
+      return _buildWebLayout(context);
+    }
+    return _buildMobileLayout(context);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // WEB REDESIGN: Professional, Non-distorted Dashboard
+  // ─────────────────────────────────────────────────────────────────────────
+  Widget _buildWebLayout(BuildContext context) {
+    final AuthController authCtrl = Get.find<AuthController>();
+    final HostelController hostelCtrl = Get.find<HostelController>();
+    final BookingController bookingCtrl = Get.put(BookingController());
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final webBg = isDark ? const Color(0xFF0F171E) : const Color(0xFFF6F8FA);
+
+    return Container(
+      color: webBg,
+      child: RefreshIndicator(
+        onRefresh: () async => hostelCtrl.loadOwnerHostels(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: Obx(() {
+                final hostels = hostelCtrl.ownerHostels;
+                final totalCount = hostels.length;
+                final approvedCount = hostels
+                    .where((h) => h.status == AppConstants.statusApproved)
+                    .length;
+                final pendingCount = hostels
+                    .where((h) => h.status == AppConstants.statusPending)
+                    .length;
+                final availableCount =
+                    hostels.where((h) => h.isAvailable).length;
+                final pendingBookings = bookingCtrl.pendingBookingsCount;
+
+                int totalRooms = 0;
+                int availableRooms = 0;
+                for (final h in hostels) {
+                  totalRooms += h.totalRooms;
+                  availableRooms += h.availableRooms;
+                }
+
+                // Filter hostels based on search text & filter chip
+                final query = _searchCtrl.text.toLowerCase().trim();
+                final filtered = hostels.where((h) {
+                  final matchesQuery = query.isEmpty ||
+                      h.name.toLowerCase().contains(query) ||
+                      h.city.toLowerCase().contains(query) ||
+                      h.address.toLowerCase().contains(query);
+                  if (!matchesQuery) return false;
+
+                  if (_selectedFilter == 'approved') {
+                    return h.status == AppConstants.statusApproved;
+                  } else if (_selectedFilter == 'pending') {
+                    return h.status == AppConstants.statusPending;
+                  } else if (_selectedFilter == 'available') {
+                    return h.isAvailable;
+                  }
+                  return true;
+                }).toList();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── 1. Web Hero Welcome Banner ─────────────────────────
+                    _buildWebHeroBanner(context, isDark, authCtrl, totalCount),
+                    const SizedBox(height: 24),
+
+                    // ── 2. Modern 4-Card KPI Metrics Grid ──────────────────
+                    _buildWebMetricsRow(
+                      isDark,
+                      totalCount: totalCount,
+                      approvedCount: approvedCount,
+                      pendingBookings: pendingBookings,
+                      totalRooms: totalRooms,
+                      availableRooms: availableRooms,
+                    ),
+                    const SizedBox(height: 28),
+
+                    // ── 3. Search & Status Filter Controls Toolbar ─────────
+                    _buildWebFilterToolbar(
+                      isDark,
+                      totalCount: totalCount,
+                      approvedCount: approvedCount,
+                      pendingCount: pendingCount,
+                      availableCount: availableCount,
+                      onRefresh: () => hostelCtrl.loadOwnerHostels(),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // ── 4. Hostels Grid / Empty State ──────────────────────
+                    _buildWebHostelsGrid(context, filtered, isDark, hostelCtrl),
+                    const SizedBox(height: 40),
+                  ],
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWebHeroBanner(
+    BuildContext context,
+    bool isDark,
+    AuthController authCtrl,
+    int totalCount,
+  ) {
+    final userName = authCtrl.currentUser.value?.name ?? 'Hostel Owner';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF004D56),
+            Color(0xFF006D77),
+            Color(0xFF0E7A81),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF004D56).withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.3),
+                width: 1.5,
+              ),
+            ),
+            child: const Icon(
+              Icons.holiday_village_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Welcome back, $userName',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Owner Portal',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Manage your properties, monitor student booking requests, and track real-time occupancy.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          ElevatedButton.icon(
+            onPressed: () => Get.toNamed(AppRoutes.addHostel),
+            icon: const Icon(Icons.add_home_work_rounded, size: 18),
+            label: const Text(
+              'Add New Hostel',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF004D56),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWebMetricsRow(
+    bool isDark, {
+    required int totalCount,
+    required int approvedCount,
+    required int pendingBookings,
+    required int totalRooms,
+    required int availableRooms,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 800;
+
+        final cards = [
+          _WebMetricCard(
+            title: 'Total Listings',
+            value: '$totalCount',
+            subtitle: '$approvedCount active on marketplace',
+            icon: Icons.apartment_rounded,
+            iconColor: const Color(0xFF007A85),
+            iconBg: const Color(0xFF007A85).withValues(alpha: 0.12),
+          ),
+          _WebMetricCard(
+            title: 'Pending Bookings',
+            value: '$pendingBookings',
+            subtitle: pendingBookings > 0
+                ? 'Requests awaiting your response'
+                : 'All requests processed',
+            icon: Icons.pending_actions_rounded,
+            iconColor: const Color(0xFFEA580C),
+            iconBg: const Color(0xFFEA580C).withValues(alpha: 0.12),
+            onTap: () => widget.onNavigateTab?.call(1),
+          ),
+          _WebMetricCard(
+            title: 'Approved Hostels',
+            value: '$approvedCount',
+            subtitle: 'Verified by DwellSense Admin',
+            icon: Icons.verified_rounded,
+            iconColor: const Color(0xFF059669),
+            iconBg: const Color(0xFF059669).withValues(alpha: 0.12),
+          ),
+          _WebMetricCard(
+            title: 'Room Occupancy',
+            value: '$availableRooms / $totalRooms',
+            subtitle: 'Available rooms / total capacity',
+            icon: Icons.king_bed_rounded,
+            iconColor: const Color(0xFF6366F1),
+            iconBg: const Color(0xFF6366F1).withValues(alpha: 0.12),
+          ),
+        ];
+
+        if (isNarrow) {
+          return GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 14,
+            childAspectRatio: 1.8,
+            children: cards,
+          );
+        }
+
+        return Row(
+          children: [
+            for (int i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 14),
+              Expanded(child: cards[i]),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildWebFilterToolbar(
+    bool isDark, {
+    required int totalCount,
+    required int approvedCount,
+    required int pendingCount,
+    required int availableCount,
+    required VoidCallback onRefresh,
+  }) {
+    return Row(
+      children: [
+        // Left side: Section heading + Filter Pills
+        Text(
+          'My Properties',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(width: 16),
+        _buildFilterChip('All', 'all', totalCount, isDark),
+        const SizedBox(width: 8),
+        _buildFilterChip('Approved', 'approved', approvedCount, isDark),
+        const SizedBox(width: 8),
+        _buildFilterChip('Pending', 'pending', pendingCount, isDark),
+        const SizedBox(width: 8),
+        _buildFilterChip('Available', 'available', availableCount, isDark),
+
+        const Spacer(),
+
+        // Right side: Search Box
+        Container(
+          width: 260,
+          height: 40,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF14202E) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDark ? const Color(0xFF223242) : const Color(0xFFCBD5E1),
+            ),
+          ),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+            decoration: InputDecoration(
+              hintText: 'Search properties...',
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 18,
+                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+              ),
+              suffixIcon: _searchCtrl.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 16),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() {});
+                      },
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: InputBorder.none,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Reload button
+        Container(
+          height: 40,
+          width: 40,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF14202E) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDark ? const Color(0xFF223242) : const Color(0xFFCBD5E1),
+            ),
+          ),
+          child: IconButton(
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            tooltip: 'Refresh listings',
+            color: const Color(0xFF007A85),
+            onPressed: onRefresh,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip(
+    String label,
+    String key,
+    int count,
+    bool isDark,
+  ) {
+    final isSelected = _selectedFilter == key;
+    return InkWell(
+      onTap: () => setState(() => _selectedFilter = key),
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFF007A85)
+              : (isDark ? const Color(0xFF14202E) : Colors.white),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF007A85)
+                : (isDark ? const Color(0xFF223242) : const Color(0xFFE2E8F0)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : const Color(0xFF475569)),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : const Color(0xFF007A85).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? Colors.white : const Color(0xFF007A85),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWebHostelsGrid(
+    BuildContext context,
+    List<HostelModel> hostels,
+    bool isDark,
+    HostelController hostelCtrl,
+  ) {
+    if (hostels.isEmpty) {
+      return _buildWebEmptyState(isDark);
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 380,
+        mainAxisExtent: 395,
+        crossAxisSpacing: 20,
+        mainAxisSpacing: 20,
+      ),
+      itemCount: hostels.length,
+      itemBuilder: (ctx, i) {
+        final hostel = hostels[i];
+        return _WebHostelCard(
+          hostel: hostel,
+          hostelCtrl: hostelCtrl,
+          isDark: isDark,
+          onDelete: () => _confirmDelete(context, hostel, hostelCtrl),
+        );
+      },
+    );
+  }
+
+  Widget _buildWebEmptyState(bool isDark) {
+    final hasFilterOrQuery =
+        _searchCtrl.text.isNotEmpty || _selectedFilter != 'all';
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 60),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF007A85).withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.home_work_outlined,
+                size: 48,
+                color: Color(0xFF007A85),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              hasFilterOrQuery
+                  ? 'No matching properties found'
+                  : 'No properties listed yet',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasFilterOrQuery
+                  ? 'Try adjusting your search query or status filter.'
+                  : 'Add your hostel to start receiving student bookings.',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 18),
+            if (hasFilterOrQuery)
+              OutlinedButton.icon(
+                onPressed: () {
+                  _searchCtrl.clear();
+                  _selectedFilter = 'all';
+                  setState(() {});
+                },
+                icon: const Icon(Icons.clear_all_rounded, size: 16),
+                label: const Text('Clear Filters'),
+              )
+            else
+              ElevatedButton.icon(
+                onPressed: () => Get.toNamed(AppRoutes.addHostel),
+                icon: const Icon(Icons.add, color: Colors.white, size: 18),
+                label: const Text(
+                  'Add Your First Hostel',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF007A85),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // MOBILE REDESIGN: 100% Unchanged for Mobile App
+  // ─────────────────────────────────────────────────────────────────────────
+  Widget _buildMobileLayout(BuildContext context) {
     final AuthController authCtrl = Get.find<AuthController>();
     final HostelController hostelCtrl = Get.find<HostelController>();
     final BookingController bookingCtrl = Get.put(BookingController());
@@ -127,12 +769,14 @@ class _OwnerListingsTab extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF111827) : const Color(0xFFF7FAFB),
+      backgroundColor:
+          isDark ? const Color(0xFF111827) : const Color(0xFFF7FAFB),
 
       // ── FAB to add new hostel ──────────────────────────────────────────────
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Get.toNamed(AppRoutes.addHostel),
-        icon: const Icon(Icons.add_home_work_rounded, color: Colors.white, size: 20),
+        icon: const Icon(Icons.add_home_work_rounded,
+            color: Colors.white, size: 20),
         label: const Text(
           'Add Hostel',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -187,7 +831,8 @@ class _OwnerListingsTab extends StatelessWidget {
                                       child: SizedBox(
                                         width: 20,
                                         height: 20,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
                                       ),
                                     ),
                                     errorWidget: (_, __, ___) => const Icon(
@@ -244,13 +889,15 @@ class _OwnerListingsTab extends StatelessWidget {
                                 color: Colors.white,
                                 size: 28,
                               ),
-                              onPressed: () => Get.toNamed(AppRoutes.notifications),
+                              onPressed: () =>
+                                  Get.toNamed(AppRoutes.notifications),
                             ),
                             Positioned(
                               top: 8,
                               right: 8,
                               child: Obx(() {
-                                final unread = notifCtrl?.unreadCount.value ?? 0;
+                                final unread =
+                                    notifCtrl?.unreadCount.value ?? 0;
                                 return unread > 0
                                     ? Container(
                                         width: 9,
@@ -300,7 +947,7 @@ class _OwnerListingsTab extends StatelessWidget {
                       // Card 2: Pending Bookings (tappable to jump to Bookings tab)
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => onNavigateTab?.call(1),
+                          onTap: () => widget.onNavigateTab?.call(1),
                           child: _OwnerStatsCard(
                             title: 'Pending\nBookings',
                             count: '$pendingBookings',
@@ -367,7 +1014,8 @@ class _OwnerListingsTab extends StatelessWidget {
                       onTap: () => hostelCtrl.loadOwnerHostels(),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE2F4F5),
                           borderRadius: BorderRadius.circular(20),
@@ -432,7 +1080,8 @@ class _OwnerListingsTab extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             ElevatedButton.icon(
-                              onPressed: () => Get.toNamed(AppRoutes.addHostel),
+                              onPressed: () =>
+                                  Get.toNamed(AppRoutes.addHostel),
                               icon: const Icon(Icons.add, color: Colors.white),
                               label: const Text(
                                 'Add Your First Hostel',
@@ -478,7 +1127,549 @@ class _OwnerListingsTab extends StatelessWidget {
   }
 }
 
-// ── Stats card matching mockup ─────────────────────────────────────────────
+// ── Shared Delete Confirmation Dialog ──────────────────────────────────────
+void _confirmDelete(
+  BuildContext ctx,
+  HostelModel hostel,
+  HostelController hostelCtrl,
+) {
+  showDialog(
+    context: ctx,
+    builder: (_) => AlertDialog(
+      title: const Text('Delete Listing'),
+      content: Text('Delete "${hostel.name}"? This cannot be undone.'),
+      actions: [
+        TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () {
+            Get.back();
+            hostelCtrl.deleteHostel(hostel.id);
+          },
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+}
+
+// ── Web Hostel Card (Multi-column responsive grid card) ────────────────────
+class _WebHostelCard extends StatelessWidget {
+  final HostelModel hostel;
+  final HostelController hostelCtrl;
+  final bool isDark;
+  final VoidCallback onDelete;
+
+  const _WebHostelCard({
+    required this.hostel,
+    required this.hostelCtrl,
+    required this.isDark,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPending = hostel.status == AppConstants.statusPending;
+    final cardBg = isDark ? const Color(0xFF14202E) : Colors.white;
+    final borderColor =
+        isDark ? const Color(0xFF223242) : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Get.toNamed(
+          AppRoutes.ownerHostelDetail,
+          arguments: hostel,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Image with status & availability overlays ───────────────────
+            Stack(
+              children: [
+                SizedBox(
+                  height: 165,
+                  width: double.infinity,
+                  child: hostel.images.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: hostel.images.first,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => Container(
+                            color: isDark
+                                ? const Color(0xFF1E2D3D)
+                                : const Color(0xFFF1F5F9),
+                            child: const Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (_, __, ___) => Container(
+                            color: isDark
+                                ? const Color(0xFF1E2D3D)
+                                : const Color(0xFFF1F5F9),
+                            child: const Icon(
+                              Icons.home_work_outlined,
+                              size: 40,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: isDark
+                              ? const Color(0xFF1E2D3D)
+                              : const Color(0xFFF1F5F9),
+                          child: const Icon(
+                            Icons.home_work_outlined,
+                            size: 40,
+                            color: Colors.grey,
+                          ),
+                        ),
+                ),
+
+                // Top Left: Availability Pill
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: hostel.isAvailable
+                          ? const Color(0xE6059669)
+                          : const Color(0xE6475569),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          hostel.isAvailable
+                              ? Icons.check_circle_rounded
+                              : Icons.pause_circle_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          hostel.isAvailable ? 'Available' : 'Unavailable',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Top Right: Status Pill
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isPending
+                          ? const Color(0xE67C2D12)
+                          : const Color(0xE6064E3B),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isPending
+                            ? const Color(0xFFFBBF24).withValues(alpha: 0.5)
+                            : const Color(0xFF34D399).withValues(alpha: 0.5),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPending
+                              ? Icons.access_time_rounded
+                              : Icons.verified_rounded,
+                          size: 12,
+                          color: isPending
+                              ? const Color(0xFFFBBF24)
+                              : const Color(0xFF34D399),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isPending ? 'Pending Approval' : 'Approved',
+                          style: TextStyle(
+                            color: isPending
+                                ? const Color(0xFFFBBF24)
+                                : const Color(0xFF34D399),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Bottom Left Price Overlay
+                Positioned(
+                  bottom: 8,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'PKR ${hostel.rentPerMonth.toStringAsFixed(0)}/mo',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // ── Card Body Details ───────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title
+                  Text(
+                    hostel.name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+
+                  // City & specs
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on,
+                        size: 14,
+                        color: Color(0xFF007A85),
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          '${hostel.city} · ${hostel.genderPreference} · ${hostel.roomType}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Rooms availability
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.king_bed_outlined,
+                        size: 14,
+                        color: textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${hostel.availableRooms}/${hostel.totalRooms} rooms available',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (isPending) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEA580C).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color:
+                              const Color(0xFFEA580C).withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.info_outline_rounded,
+                              size: 13, color: Color(0xFFEA580C)),
+                          SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'Awaiting admin verification',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFEA580C),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? const Color(0xFF223242)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // ── Actions Row ───────────────────────────────────────────
+                  Row(
+                    children: [
+                      // View details button
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Get.toNamed(
+                            AppRoutes.ownerHostelDetail,
+                            arguments: hostel,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334A5E)
+                                  : const Color(0xFFCBD5E1),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: const Text(
+                            'Manage',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+
+                      // Edit button
+                      IconButton(
+                        tooltip: 'Edit Hostel',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        color: const Color(0xFF007A85),
+                        onPressed: () => Get.toNamed(
+                          AppRoutes.editHostel,
+                          arguments: hostel,
+                        ),
+                        padding: const EdgeInsets.all(6),
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Delete button
+                      IconButton(
+                        tooltip: 'Delete Listing',
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        color: const Color(0xFFDC2626),
+                        onPressed: onDelete,
+                        padding: const EdgeInsets.all(6),
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Availability toggle
+                      Tooltip(
+                        message: hostel.isAvailable
+                            ? 'Listing is active (toggle off)'
+                            : 'Listing is inactive (toggle on)',
+                        child: Switch(
+                          value: hostel.isAvailable,
+                          activeColor: const Color(0xFF007A85),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (val) => hostelCtrl.updateHostel(
+                            hostel.id,
+                            {'isAvailable': val},
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Web Metric Card ────────────────────────────────────────────────────────
+class _WebMetricCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final String subtitle;
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final VoidCallback? onTap;
+
+  const _WebMetricCard({
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF14202E) : Colors.white;
+    final borderColor =
+        isDark ? const Color(0xFF223242) : const Color(0xFFE2E8F0);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: iconColor, size: 22),
+                    ),
+                    if (onTap != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: iconColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Review',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: iconColor,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(Icons.arrow_forward_rounded,
+                                size: 12, color: iconColor),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Mobile Stats card matching mockup ──────────────────────────────────────
 class _OwnerStatsCard extends StatelessWidget {
   final String title;
   final String count;
@@ -570,7 +1761,7 @@ class _OwnerStatsCard extends StatelessWidget {
   }
 }
 
-// ── Owner's hostel management card matching mockup ─────────────────────────
+// ── Mobile Owner's hostel management card ──────────────────────────────────
 class _OwnerHostelCard extends StatelessWidget {
   final HostelModel hostel;
   final HostelController hostelCtrl;
@@ -651,7 +1842,8 @@ class _OwnerHostelCard extends StatelessWidget {
                   top: 10,
                   right: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: isPending
                           ? const Color(0xD91F2937)
@@ -775,7 +1967,8 @@ class _OwnerHostelCard extends StatelessWidget {
                   if (isPending) ...[
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF3E8),
                         borderRadius: BorderRadius.circular(14),
@@ -857,7 +2050,8 @@ class _OwnerHostelCard extends StatelessWidget {
                       // Delete button
                       Expanded(
                         child: InkWell(
-                          onTap: () => _confirmDelete(context),
+                          onTap: () =>
+                              _confirmDelete(context, hostel, hostelCtrl),
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
                             height: 38,
@@ -944,27 +2138,4 @@ class _OwnerHostelCard extends StatelessWidget {
       ),
     );
   }
-
-  void _confirmDelete(BuildContext ctx) {
-    showDialog(
-      context: ctx,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Listing'),
-        content: Text('Delete "${hostel.name}"? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              hostelCtrl.deleteHostel(hostel.id);
-            },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
 }
-
-
