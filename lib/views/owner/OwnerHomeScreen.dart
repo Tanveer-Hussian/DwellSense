@@ -15,7 +15,7 @@ import 'package:fyp/routes/AppRoutes.dart';
 import 'package:fyp/utils/AppColors.dart';
 import 'package:fyp/utils/AppConstants.dart';
 import 'package:fyp/utils/Responsive.dart';
-import 'package:fyp/views/shared%20Widgets/WebSidebarShell.dart';
+import 'package:fyp/views/shared Widgets/WebSidebarShell.dart';
 import 'package:get/get.dart';
 import 'package:fyp/controllers/AuthController.dart';
 import 'package:fyp/controllers/HostelController.dart';
