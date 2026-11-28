@@ -465,510 +465,642 @@ class _OwnerHostelDetailScreenState extends State<OwnerHostelDetailScreen>
     } else {
       displayedRooms = allRooms;
     }
-
     return Scaffold(
       backgroundColor: const Color(0xFF0C1722),
-      bottomNavigationBar: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        decoration: BoxDecoration(
-          color: const Color(0xFF13202E),
-          border: Border(
-            top: BorderSide(
-              color: Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 10,
-              offset: const Offset(0, -3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.sell_outlined,
-              color: Color(0xFF2DD4BF),
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'PKR ${hostel.rentPerMonth.toStringAsFixed(0)} / month',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  '$totalVacancies of $totalCapacity beds available',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF2DD4BF),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            ElevatedButton.icon(
-              onPressed: () => Get.toNamed(
-                AppRoutes.editHostel,
-                arguments: hostel,
-              ),
-              icon: const Icon(Icons.edit_rounded, size: 16),
-              label: const Text(
-                'Edit Rooms / Details',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00A896),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 3,
-                shadowColor: const Color(0xFF00A896).withValues(alpha: 0.4),
-              ),
-            ),
-          ],
-        ),
-      ),
       body: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(28, 16, 28, 40),
+        padding: const EdgeInsets.fromLTRB(28, 20, 28, 40),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Top Header Bar ──────────────────────────────────────────
-                Row(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWidescreen = constraints.maxWidth >= 950;
+
+                // ═════════════════════════════════════════════════════════════
+                // ── LEFT COLUMN (Hostel Showcase: Header Bar, Image & Specs) ──
+                // ═════════════════════════════════════════════════════════════
+                final leftColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Back button circle
-                    InkWell(
-                      onTap: () => Get.back(),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF162534),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: const Icon(Icons.arrow_back_rounded,
-                            color: Colors.white, size: 19),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Building icon badge
+                    // ── 1. Top Header Bar with actions ───────────────────────
                     Container(
-                      width: 36,
-                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F766E).withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(10),
+                        color: const Color(0xFF13202E),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.4),
+                          color: Colors.white.withValues(alpha: 0.08),
                         ),
                       ),
-                      child: const Icon(Icons.apartment_rounded,
-                          color: Color(0xFF2DD4BF), size: 20),
-                    ),
-                    const SizedBox(width: 12),
+                      child: Row(
+                        children: [
+                          // Back button
+                          InkWell(
+                            onTap: () => Get.back(),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF162534),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: const Icon(Icons.arrow_back_rounded,
+                                  color: Colors.white, size: 18),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
 
-                    // Hostel Name
-                    Expanded(
-                      child: Text(
-                        hostel.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                          // Building icon badge
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0F766E).withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFF2DD4BF).withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Icon(Icons.apartment_rounded,
+                                color: Color(0xFF2DD4BF), size: 19),
+                          ),
+                          const SizedBox(width: 10),
+
+                          // Hostel Name
+                          Expanded(
+                            child: Text(
+                              hostel.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+
+                          // Edit button
+                          InkWell(
+                            onTap: () => Get.toNamed(
+                              AppRoutes.editHostel,
+                              arguments: hostel,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF162534),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: const Icon(Icons.edit_outlined,
+                                  color: Colors.white, size: 17),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // Delete button
+                          InkWell(
+                            onTap: () => _requestUnregister(hostel),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3F161A),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFEF4444).withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: const Icon(Icons.delete_outline_rounded,
+                                  color: Color(0xFFEF4444), size: 17),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(height: 16),
 
-                    // Edit button circle
-                    InkWell(
-                      onTap: () => Get.toNamed(
-                        AppRoutes.editHostel,
-                        arguments: hostel,
-                      ),
-                      borderRadius: BorderRadius.circular(20),
+                    // ── 2. Hero Image Banner (Beautiful 16:10 showcase) ─────
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
                       child: Container(
-                        width: 40,
-                        height: 40,
+                        height: 270,
+                        width: double.infinity,
                         decoration: BoxDecoration(
                           color: const Color(0xFF162534),
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: Colors.white.withValues(alpha: 0.08),
                           ),
                         ),
-                        child: const Icon(Icons.edit_outlined,
-                            color: Colors.white, size: 18),
+                        child: hostel.images.isNotEmpty
+                            ? Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PageView.builder(
+                                    itemCount: hostel.images.length,
+                                    onPageChanged: (i) =>
+                                        setState(() => _currentImageIndex = i),
+                                    itemBuilder: (ctx, i) => CachedNetworkImage(
+                                      imageUrl: hostel.images[i],
+                                      fit: BoxFit.cover,
+                                      placeholder: (_, __) => Shimmer.fromColors(
+                                        baseColor: const Color(0xFF1E2E40),
+                                        highlightColor: const Color(0xFF2B3E54),
+                                        child: Container(
+                                            color: const Color(0xFF1E2E40)),
+                                      ),
+                                      errorWidget: (_, __, ___) => const Center(
+                                        child: Icon(Icons.home_work_outlined,
+                                            size: 48, color: Colors.white24),
+                                      ),
+                                    ),
+                                  ),
+                                  if (hostel.images.length > 1)
+                                    Positioned(
+                                      bottom: 12,
+                                      left: 14,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF13202E)
+                                              .withValues(alpha: 0.8),
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.15),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${_currentImageIndex + 1} / ${hostel.images.length}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              )
+                            : const Center(
+                                child: Icon(Icons.home_work_outlined,
+                                    size: 54, color: Colors.white24),
+                              ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(height: 16),
 
-                    // Delete button circle
-                    InkWell(
-                      onTap: () => _requestUnregister(hostel),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF3F161A),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.4),
-                          ),
+                    // ── 3. Property Info & Quick Actions Card ───────────────
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF13202E),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
                         ),
-                        child: const Icon(Icons.delete_outline_rounded,
-                            color: Color(0xFFEF4444), size: 18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.2),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Rental Price
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                'PKR ${NumberFormat('#,###').format(hostel.rentPerMonth)}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF2DD4BF),
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text(
+                                '/ month',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.white60,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(color: Colors.white12, height: 1),
+                          const SizedBox(height: 12),
+
+                          // Bed Vacancy indicator
+                          Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: totalVacancies > 0
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '$totalVacancies of $totalCapacity beds available',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: totalVacancies > 0
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Address
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.location_on_outlined,
+                                  size: 16, color: Colors.white60),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${hostel.address}, ${hostel.city}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+
+                          // Quick Action: Edit Rooms
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => Get.toNamed(
+                                AppRoutes.editHostel,
+                                arguments: hostel,
+                              ),
+                              icon: const Icon(Icons.edit_rounded, size: 16),
+                              label: const Text(
+                                'Edit Rooms / Details',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF007A85),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Quick Action: View Residents
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => Get.toNamed(
+                                AppRoutes.ownerHostelResidents,
+                                arguments: hostel,
+                              ),
+                              icon: const Icon(Icons.people_alt_outlined, size: 16),
+                              label: const Text(
+                                'View All Residents',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                side: BorderSide(
+                                    color: Colors.white.withValues(alpha: 0.15)),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 18),
+                );
 
-                // ── Hero Image Banner ───────────────────────────────────────
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    height: 195,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF162534),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: hostel.images.isNotEmpty
-                        ? Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              PageView.builder(
-                                itemCount: hostel.images.length,
-                                onPageChanged: (i) =>
-                                    setState(() => _currentImageIndex = i),
-                                itemBuilder: (ctx, i) => CachedNetworkImage(
-                                  imageUrl: hostel.images[i],
-                                  fit: BoxFit.cover,
-                                  placeholder: (_, __) => Shimmer.fromColors(
-                                    baseColor: const Color(0xFF1E2E40),
-                                    highlightColor: const Color(0xFF2B3E54),
-                                    child: Container(
-                                        color: const Color(0xFF1E2E40)),
-                                  ),
-                                  errorWidget: (_, __, ___) => const Center(
-                                    child: Icon(Icons.home_work_outlined,
-                                        size: 48, color: Colors.white24),
-                                  ),
-                                ),
-                              ),
-                              if (hostel.images.length > 1)
-                                Positioned(
-                                  bottom: 14,
-                                  left: 18,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF13202E)
-                                          .withValues(alpha: 0.78),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.15),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${_currentImageIndex + 1} / ${hostel.images.length}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          )
-                        : const Center(
-                            child: Icon(Icons.home_work_outlined,
-                                size: 54, color: Colors.white24),
+                // ═════════════════════════════════════════════════════════════
+                // ── RIGHT COLUMN (Tabs: Occupancy, Rooms & Beds, Info) ────────
+                // ═════════════════════════════════════════════════════════════
+                final rightColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── Tab Bar Navigation ─────────────────────────────────
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.08),
                           ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // ── Tab Bar Navigation ──────────────────────────────────────
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildWebTabButton(
+                            index: 0,
+                            icon: Icons.meeting_room_outlined,
+                            label: 'Rooms & Beds Status',
+                          ),
+                          const SizedBox(width: 24),
+                          _buildWebTabButton(
+                            index: 1,
+                            icon: Icons.info_outline_rounded,
+                            label: 'Hostel Info & Bookings',
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  child: Row(
+                    const SizedBox(height: 20),
+
+                    // ── Tab Content ────────────────────────────────────────
+                    if (_tabController.index == 0) ...[
+                      // Section 1: Occupancy Overview Card
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF13202E),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 16,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.bar_chart_rounded,
+                                    color: Color(0xFF2DD4BF), size: 24),
+                                const SizedBox(width: 10),
+                                const Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Occupancy Overview',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Current room and bed distribution',
+                                      style: TextStyle(
+                                        color: Colors.white60,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFF10B981),
+                                      width: 1.1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF10B981),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${(occupancyRate * 100).toStringAsFixed(0)}% Filled',
+                                        style: const TextStyle(
+                                          color: Color(0xFF10B981),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 4 colored metric cards
+                            Row(
+                              children: [
+                                _buildWebMetricCard(
+                                  icon: Icons.meeting_room_outlined,
+                                  value: '$totalRooms',
+                                  label: 'Total Rooms',
+                                  bgColor: const Color(0xFF1D4ED8),
+                                ),
+                                const SizedBox(width: 12),
+                                _buildWebMetricCard(
+                                  icon: Icons.bed_rounded,
+                                  value: '$totalCapacity',
+                                  label: 'Total Beds',
+                                  bgColor: const Color(0xFF0F766E),
+                                ),
+                                const SizedBox(width: 12),
+                                _buildWebMetricCard(
+                                  icon: Icons.person_rounded,
+                                  value: '$totalOccupiedBeds',
+                                  label: 'Booked Beds',
+                                  bgColor: const Color(0xFF854D0E),
+                                ),
+                                const SizedBox(width: 12),
+                                _buildWebMetricCard(
+                                  icon: Icons.check_circle_rounded,
+                                  value: '$totalVacancies',
+                                  label: 'Vacant Beds',
+                                  bgColor: const Color(0xFF6B21A8),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+
+                      // Section 2: Rooms & Bed Occupancy
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF13202E),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 16,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.bed_rounded,
+                                    color: Color(0xFF2DD4BF), size: 24),
+                                const SizedBox(width: 10),
+                                const Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Rooms & Bed Occupancy',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Detailed status of all rooms',
+                                      style: TextStyle(
+                                        color: Colors.white60,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                // Filter chips
+                                Row(
+                                  children: [
+                                    _buildFilterChip('All', 0),
+                                    const SizedBox(width: 8),
+                                    _buildFilterChip('Has Vacancy', 1),
+                                    const SizedBox(width: 8),
+                                    _buildFilterChip('Fully Booked', 2),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Rooms list
+                            if (displayedRooms.isEmpty)
+                              Container(
+                                padding: const EdgeInsets.all(32),
+                                alignment: Alignment.center,
+                                child: const Text(
+                                  'No rooms configured for this hostel.',
+                                  style: TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              )
+                            else
+                              ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: displayedRooms.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 14),
+                                itemBuilder: (context, index) {
+                                  final room = displayedRooms[index];
+                                  return _buildWebOwnerRoomCard(
+                                      hostel, room, index + 1);
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ] else ...[
+                      // TAB 2: General Hostel Info & Recent Bookings
+                      _buildHostelInfoTab(hostel),
+                    ],
+                  ],
+                );
+
+                // ── Return side-by-side or stacked layout ──
+                if (isWidescreen) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildWebTabButton(
-                        index: 0,
-                        icon: Icons.meeting_room_outlined,
-                        label: 'Rooms & Beds Status',
+                      SizedBox(
+                        width: 420,
+                        child: leftColumn,
                       ),
                       const SizedBox(width: 24),
-                      _buildWebTabButton(
-                        index: 1,
-                        icon: Icons.info_outline_rounded,
-                        label: 'Hostel Info & Bookings',
+                      Expanded(
+                        child: rightColumn,
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                // ── Tab Content ─────────────────────────────────────────────
-                if (_tabController.index == 0) ...[
-                  // ── Section 1: Occupancy Overview Card ────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF13202E),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 16,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.bar_chart_rounded,
-                                color: Color(0xFF2DD4BF), size: 24),
-                            const SizedBox(width: 10),
-                            const Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Occupancy Overview',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Current room and bed distribution',
-                                  style: TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981)
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0xFF10B981),
-                                  width: 1.1,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF10B981),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${(occupancyRate * 100).toStringAsFixed(0)}% Filled',
-                                    style: const TextStyle(
-                                      color: Color(0xFF10B981),
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-
-                        // 4 colored metric cards
-                        Row(
-                          children: [
-                            _buildWebMetricCard(
-                              icon: Icons.meeting_room_outlined,
-                              value: '$totalRooms',
-                              label: 'Total Rooms',
-                              bgColor: const Color(0xFF1D4ED8),
-                            ),
-                            const SizedBox(width: 14),
-                            _buildWebMetricCard(
-                              icon: Icons.bed_rounded,
-                              value: '$totalCapacity',
-                              label: 'Total Beds',
-                              bgColor: const Color(0xFF0F766E),
-                            ),
-                            const SizedBox(width: 14),
-                            _buildWebMetricCard(
-                              icon: Icons.person_rounded,
-                              value: '$totalOccupiedBeds',
-                              label: 'Booked Beds',
-                              bgColor: const Color(0xFF854D0E),
-                            ),
-                            const SizedBox(width: 14),
-                            _buildWebMetricCard(
-                              icon: Icons.check_circle_rounded,
-                              value: '$totalVacancies',
-                              label: 'Vacant Beds',
-                              bgColor: const Color(0xFF6B21A8),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-
-                  // ── Section 2: Rooms & Bed Occupancy ──────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF13202E),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 16,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.bed_rounded,
-                                color: Color(0xFF2DD4BF), size: 24),
-                            const SizedBox(width: 10),
-                            const Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Rooms & Bed Occupancy',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Detailed status of all rooms',
-                                  style: TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Text(
-                              '${displayedRooms.length} of ${allRooms.length} rooms',
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-
-                        // Room Cards List
-                        if (displayedRooms.isEmpty)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(32),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'No rooms configured for this hostel.',
-                              style: TextStyle(
-                                color: Colors.white60,
-                                fontSize: 14,
-                              ),
-                            ),
-                          )
-                        else
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: displayedRooms.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 14),
-                            itemBuilder: (context, index) {
-                              final room = displayedRooms[index];
-                              return _buildWebOwnerRoomCard(
-                                  hostel, room, index + 1);
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ] else ...[
-                  // TAB 2: General Hostel Info & Recent Bookings
-                  _buildHostelInfoTab(hostel),
-                ],
-              ],
+                  );
+                } else {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      leftColumn,
+                      const SizedBox(height: 24),
+                      rightColumn,
+                    ],
+                  );
+                }
+              },
             ),
           ),
         ),
