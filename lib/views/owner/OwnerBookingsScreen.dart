@@ -180,21 +180,27 @@ class _OwnerBookingsWebViewState extends State<_OwnerBookingsWebView> {
     );
   }
 
-  // ── Header Widget ──────────────────────────────────────────────────────────
+  // ── Header Widget (Teal Hero Banner matching Dashboard) ───────────────────
   Widget _buildHeader(BuildContext context, bool isDark, int totalCount) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF19222C) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF004D56),
+            Color(0xFF006D77),
+            Color(0xFF0E7A81),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF004D56).withOpacity(0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -202,37 +208,63 @@ class _OwnerBookingsWebViewState extends State<_OwnerBookingsWebView> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
-              color: const Color(0xFF007A85).withOpacity(0.12),
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.white.withOpacity(0.15),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withOpacity(0.3),
+                width: 1.5,
+              ),
             ),
             child: const Icon(
               Icons.book_online_rounded,
-              color: Color(0xFF007A85),
+              color: Colors.white,
               size: 28,
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 20),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Bookings & Tenant Requests',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF1E293B),
-                    letterSpacing: -0.3,
-                  ),
+                Row(
+                  children: [
+                    const Text(
+                      'Bookings & Tenant Requests',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Reservations',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   'Review student applications, manage room allocations, and track rental history.',
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: Colors.white.withOpacity(0.85),
                   ),
                 ),
               ],
