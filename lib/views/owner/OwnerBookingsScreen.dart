@@ -10,7 +10,8 @@ import 'package:fyp/controllers/BookingController.dart';
 import 'package:fyp/models/BookingModel.dart';
 import 'package:fyp/utils/AppColors.dart';
 import 'package:fyp/utils/AppConstants.dart';
-import 'package:fyp/views/shared%20Widgets/StatusChip.dart';
+import 'package:fyp/utils/Responsive.dart';
+import 'package:fyp/views/shared Widgets/StatusChip.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -20,238 +21,1085 @@ class OwnerBookingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) {
-      return _buildWebScaffold(context);
+    if (kIsWeb && Responsive.isWide(context)) {
+      return _OwnerBookingsWebView(isTab: isTab);
     }
     return _OwnerBookingsMobileView(isTab: isTab);
   }
+}
 
-  // ── Web Scaffold (Preserved 100% Unchanged for Web) ─────────────────────────
-  Widget _buildWebScaffold(BuildContext context) {
-    final BookingController ctrl = Get.find<BookingController>();
+// ═════════════════════════════════════════════════════════════════════════════
+// ── MODERN WEB BOOKINGS EXPERIENCE (WEB / DESKTOP ONLY) ──────────────────────
+// ═════════════════════════════════════════════════════════════════════════════
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: !isTab,
-          title: const Text('Booking Requests'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Pending'),
-              Tab(text: 'Confirmed'),
-              Tab(text: 'All'),
-            ],
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
+class _OwnerBookingsWebView extends StatefulWidget {
+  final bool isTab;
+  const _OwnerBookingsWebView({required this.isTab});
+
+  @override
+  State<_OwnerBookingsWebView> createState() => _OwnerBookingsWebViewState();
+}
+
+class _OwnerBookingsWebViewState extends State<_OwnerBookingsWebView> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _selectedFilter = 'all'; // 'all' | 'pending' | 'confirmed' | 'cancelled'
+  final BookingController _ctrl = Get.find<BookingController>();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final webBg = isDark ? const Color(0xFF0F171E) : const Color(0xFFF6F8FA);
+
+    return Container(
+      color: webBg,
+      child: RefreshIndicator(
+        onRefresh: () async {
+          // Triggers reload if available
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: Obx(() {
+                final all = _ctrl.myBookings;
+                final pending = all
+                    .where((b) => b.status == AppConstants.bookingPending)
+                    .toList();
+                final confirmed = all
+                    .where((b) => b.status == AppConstants.bookingConfirmed)
+                    .toList();
+                final cancelled = all
+                    .where((b) =>
+                        b.status == AppConstants.bookingRejected ||
+                        b.status == AppConstants.bookingCancelled)
+                    .toList();
+
+                // Calculate confirmed revenue
+                double confirmedRevenue = 0;
+                for (final b in confirmed) {
+                  confirmedRevenue += b.totalAmount;
+                }
+
+                // Filter bookings by search and status
+                final query = _searchCtrl.text.toLowerCase().trim();
+                final filtered = all.where((b) {
+                  final matchesSearch = query.isEmpty ||
+                      b.studentName.toLowerCase().contains(query) ||
+                      b.studentEmail.toLowerCase().contains(query) ||
+                      b.hostelName.toLowerCase().contains(query) ||
+                      (b.roomNumber != null &&
+                          b.roomNumber!.toLowerCase().contains(query));
+
+                  if (!matchesSearch) return false;
+
+                  if (_selectedFilter == 'pending') {
+                    return b.status == AppConstants.bookingPending;
+                  } else if (_selectedFilter == 'confirmed') {
+                    return b.status == AppConstants.bookingConfirmed;
+                  } else if (_selectedFilter == 'cancelled') {
+                    return b.status == AppConstants.bookingRejected ||
+                        b.status == AppConstants.bookingCancelled;
+                  }
+                  return true;
+                }).toList();
+
+                // Sort: pending first, then by createdAt desc
+                filtered.sort((a, b) {
+                  if (a.status == AppConstants.bookingPending &&
+                      b.status != AppConstants.bookingPending) {
+                    return -1;
+                  }
+                  if (b.status == AppConstants.bookingPending &&
+                      a.status != AppConstants.bookingPending) {
+                    return 1;
+                  }
+                  return b.createdAt.compareTo(a.createdAt);
+                });
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── 1. Page Header ─────────────────────────────────────
+                    _buildHeader(context, isDark, all.length),
+                    const SizedBox(height: 24),
+
+                    // ── 2. KPI Metrics Row ─────────────────────────────────
+                    _buildMetricsRow(
+                      context,
+                      isDark: isDark,
+                      total: all.length,
+                      pending: pending.length,
+                      confirmed: confirmed.length,
+                      revenue: confirmedRevenue,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ── 3. Search & Filter Bar ─────────────────────────────
+                    _buildFilterToolbar(
+                      context,
+                      isDark: isDark,
+                      totalCount: all.length,
+                      pendingCount: pending.length,
+                      confirmedCount: confirmed.length,
+                      cancelledCount: cancelled.length,
+                    ),
+                    const SizedBox(height: 20),
+
+                    // ── 4. Bookings List ───────────────────────────────────
+                    if (filtered.isEmpty)
+                      _buildEmptyState(isDark)
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 14),
+                        itemBuilder: (context, i) {
+                          return _WebHostelBookingCard(
+                            booking: filtered[i],
+                            isDark: isDark,
+                            ctrl: _ctrl,
+                          );
+                        },
+                      ),
+                  ],
+                );
+              }),
+            ),
           ),
         ),
-        body: Obx(() {
-          final all = ctrl.myBookings;
-          final pending =
-              all.where((b) => b.status == AppConstants.bookingPending).toList();
-          final confirmed = all
-              .where((b) => b.status == AppConstants.bookingConfirmed)
-              .toList();
+      ),
+    );
+  }
 
-          return TabBarView(
+  // ── Header Widget ──────────────────────────────────────────────────────────
+  Widget _buildHeader(BuildContext context, bool isDark, int totalCount) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF19222C) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF007A85).withOpacity(0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.book_online_rounded,
+              color: Color(0xFF007A85),
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Bookings & Tenant Requests',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Review student applications, manage room allocations, and track rental history.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── 4 KPI Metric Cards ─────────────────────────────────────────────────────
+  Widget _buildMetricsRow(
+    BuildContext context, {
+    required bool isDark,
+    required int total,
+    required int pending,
+    required int confirmed,
+    required double revenue,
+  }) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final isCompact = constraints.maxWidth < 900;
+      final cardWidth = isCompact
+          ? (constraints.maxWidth - 12) / 2
+          : (constraints.maxWidth - 48) / 4;
+
+      return Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          SizedBox(
+            width: cardWidth,
+            child: _buildMetricCard(
+              title: 'Total Requests',
+              value: '$total',
+              subtitle: 'All time bookings',
+              icon: Icons.receipt_long_rounded,
+              color: const Color(0xFF007A85),
+              isDark: isDark,
+            ),
+          ),
+          SizedBox(
+            width: cardWidth,
+            child: _buildMetricCard(
+              title: 'Pending Action',
+              value: '$pending',
+              subtitle: pending > 0 ? 'Requires your approval' : 'All caught up',
+              icon: Icons.hourglass_top_rounded,
+              color: const Color(0xFFD97706),
+              isDark: isDark,
+              badgeText: pending > 0 ? 'Action Needed' : null,
+              onTap: () => setState(() => _selectedFilter = 'pending'),
+            ),
+          ),
+          SizedBox(
+            width: cardWidth,
+            child: _buildMetricCard(
+              title: 'Confirmed Tenants',
+              value: '$confirmed',
+              subtitle: 'Active reservations',
+              icon: Icons.verified_user_rounded,
+              color: const Color(0xFF059669),
+              isDark: isDark,
+              onTap: () => setState(() => _selectedFilter = 'confirmed'),
+            ),
+          ),
+          SizedBox(
+            width: cardWidth,
+            child: _buildMetricCard(
+              title: 'Booking Value',
+              value: 'PKR ${NumberFormat('#,###').format(revenue)}',
+              subtitle: 'Confirmed stays',
+              icon: Icons.payments_rounded,
+              color: const Color(0xFF2563EB),
+              isDark: isDark,
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildMetricCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+    String? badgeText,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF19222C) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.15 : 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                if (badgeText != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Filter & Search Toolbar ────────────────────────────────────────────────
+  Widget _buildFilterToolbar(
+    BuildContext context, {
+    required bool isDark,
+    required int totalCount,
+    required int pendingCount,
+    required int confirmedCount,
+    required int cancelledCount,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF19222C) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          // Search box
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380, minWidth: 260),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              style: TextStyle(
+                fontSize: 13.5,
+                color: isDark ? Colors.white : const Color(0xFF1E293B),
+              ),
+              decoration: InputDecoration(
+                hintText: 'Search by student, email, hostel...',
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                ),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                filled: true,
+                fillColor: isDark ? const Color(0xFF0F171E) : const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                    color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                    color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFF007A85), width: 1.5),
+                ),
+              ),
+            ),
+          ),
+
+          // Filter chips
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              _WebBookingList(
-                bookings: pending,
-                showActions: true,
-                emptyMessage: 'No pending booking requests.',
-                ctrl: ctrl,
-              ),
-              _WebBookingList(
-                bookings: confirmed,
-                showActions: false,
-                emptyMessage: 'No confirmed bookings.',
-                ctrl: ctrl,
-              ),
-              _WebBookingList(
-                bookings: all,
-                showActions: false,
-                emptyMessage: 'No bookings yet.',
-                ctrl: ctrl,
-              ),
+              _buildFilterChip('all', 'All ($totalCount)', isDark),
+              _buildFilterChip('pending', 'Pending ($pendingCount)', isDark,
+                  alert: pendingCount > 0),
+              _buildFilterChip('confirmed', 'Confirmed ($confirmedCount)', isDark),
+              _buildFilterChip('cancelled', 'Cancelled ($cancelledCount)', isDark),
             ],
-          );
-        }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String key, String label, bool isDark, {bool alert = false}) {
+    final isSelected = _selectedFilter == key;
+    return InkWell(
+      onTap: () => setState(() => _selectedFilter = key),
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFF007A85)
+              : (isDark ? const Color(0xFF0F171E) : const Color(0xFFF1F5F9)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF007A85)
+                : (isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (alert) ...[
+              Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD97706),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Empty State ────────────────────────────────────────────────────────────
+  Widget _buildEmptyState(bool isDark) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF19222C) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF007A85).withOpacity(0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inbox_outlined,
+              size: 44,
+              color: Color(0xFF007A85),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'No Booking Requests Found',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _searchCtrl.text.isNotEmpty
+                ? 'No bookings match your current search query.'
+                : 'There are no bookings under the selected filter.',
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Web Booking list tab content (Preserved 100% Unchanged) ───────────────────
-class _WebBookingList extends StatelessWidget {
-  final List<BookingModel> bookings;
-  final bool showActions;
-  final String emptyMessage;
+// ═════════════════════════════════════════════════════════════════════════════
+// ── WEB HOSTEL BOOKING CARD ──────────────────────────────────────────────────
+// ═════════════════════════════════════════════════════════════════════════════
+
+class _WebHostelBookingCard extends StatelessWidget {
+  final BookingModel booking;
+  final bool isDark;
   final BookingController ctrl;
 
-  const _WebBookingList({
-    required this.bookings,
-    required this.showActions,
-    required this.emptyMessage,
+  const _WebHostelBookingCard({
+    required this.booking,
+    required this.isDark,
     required this.ctrl,
   });
 
+  Color _avatarColor(String name) {
+    const colors = [
+      Color(0xFF007A85),
+      Color(0xFF2563EB),
+      Color(0xFF7C3AED),
+      Color(0xFFD97706),
+      Color(0xFF059669),
+      Color(0xFFDB2777),
+    ];
+    if (name.isEmpty) return colors[0];
+    return colors[name.codeUnitAt(0) % colors.length];
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (bookings.isEmpty) {
-      return Center(
-        child: Text(emptyMessage,
-            style: const TextStyle(color: AppColors.textSecondary)),
-      );
-    }
+    final avatarColor = _avatarColor(booking.studentName);
+    final stayDuration =
+        booking.checkOutDate.difference(booking.checkInDate).inDays;
+    final isPending = booking.status == AppConstants.bookingPending;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1140),
-        child: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          itemCount: bookings.length,
-          itemBuilder: (_, i) {
-            final booking = bookings[i];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.primaryLight,
-                          child: Text(booking.studentName[0].toUpperCase(),
-                              style: const TextStyle(color: AppColors.primaryDark)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(booking.studentName,
-                                  style: Theme.of(context).textTheme.titleLarge),
-                              Text(booking.studentEmail,
-                                  style: Theme.of(context).textTheme.bodyMedium),
-                            ],
-                          ),
-                        ),
-                        StatusChip(status: booking.status),
-                      ],
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF19222C) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isPending
+              ? const Color(0xFFD97706).withOpacity(0.4)
+              : (isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0)),
+          width: isPending ? 1.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.15 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header: Student Info + Status Chips ──────────────────────────
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: avatarColor.withOpacity(0.18),
+                  child: Text(
+                    booking.studentName.isNotEmpty
+                        ? booking.studentName[0].toUpperCase()
+                        : 'S',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: avatarColor,
                     ),
-                    const Divider(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _WebDetailItem(
-                                label: 'Hostel',
-                                value: booking.hostelName,
-                              ),
-                              _WebDetailItem(
-                                label: 'Check-in',
-                                value: DateFormat('MMM dd, yyyy')
-                                    .format(booking.checkInDate),
-                              ),
-                              _WebDetailItem(
-                                label: 'Check-out',
-                                value: DateFormat('MMM dd, yyyy')
-                                    .format(booking.checkOutDate),
-                              ),
-                              _WebDetailItem(
-                                label: 'Total',
-                                value: 'PKR ${booking.totalAmount.toStringAsFixed(0)}',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (showActions &&
-                        booking.status == AppConstants.bookingPending) ...[
-                      const SizedBox(height: 16),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _showWebResponseDialog(context, booking, false, ctrl),
-                              icon: const Icon(Icons.close, color: AppColors.error),
-                              label: const Text('Reject'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.error,
-                                side: const BorderSide(color: AppColors.error),
+                          Flexible(
+                            child: Text(
+                              booking.studentName,
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
                               ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (booking.isPaid)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF059669).withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle_rounded,
+                                      size: 11, color: Color(0xFF059669)),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'Paid',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF059669),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.email_outlined,
+                            size: 13,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            booking.studentEmail,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () =>
-                                  _showWebResponseDialog(context, booking, true, ctrl),
-                              icon: const Icon(Icons.check, size: 16),
-                              label: const Text('Accept'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.success,
-                              ),
+                          Icon(
+                            Icons.access_time_rounded,
+                            size: 13,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Booked ${DateFormat('MMM dd, yyyy').format(booking.createdAt)}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
                             ),
                           ),
                         ],
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                StatusChip(status: booking.status),
+              ],
+            ),
+          ),
+
+          // ── Divider ──────────────────────────────────────────────────────
+          Divider(
+            height: 1,
+            color: isDark ? const Color(0xFF263340) : const Color(0xFFF1F5F9),
+          ),
+
+          // ── Details Grid (Hostel, Stay Dates, Total) ──────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 650;
+              final colWidth = isNarrow
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 32) / 3;
+
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  // Col 1: Hostel & Room
+                  SizedBox(
+                    width: colWidth,
+                    child: _buildDetailTile(
+                      icon: Icons.apartment_rounded,
+                      title: 'Hostel & Room',
+                      primaryText: booking.hostelName,
+                      secondaryText: booking.roomNumber != null
+                          ? '${booking.roomNumber}${booking.bedNumber != null ? ' • ${booking.bedNumber}' : ''}'
+                          : 'General Accommodation',
+                      isDark: isDark,
+                    ),
+                  ),
+
+                  // Col 2: Check-in / Check-out
+                  SizedBox(
+                    width: colWidth,
+                    child: _buildDetailTile(
+                      icon: Icons.date_range_rounded,
+                      title: 'Stay Duration ($stayDuration Days)',
+                      primaryText:
+                          '${DateFormat('MMM dd, yyyy').format(booking.checkInDate)} →',
+                      secondaryText:
+                          DateFormat('MMM dd, yyyy').format(booking.checkOutDate),
+                      isDark: isDark,
+                    ),
+                  ),
+
+                  // Col 3: Financial Details
+                  SizedBox(
+                    width: colWidth,
+                    child: _buildDetailTile(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Total Rental Price',
+                      primaryText:
+                          'PKR ${NumberFormat('#,###').format(booking.totalAmount)}',
+                      secondaryText: booking.isPaid
+                          ? 'Payment verified'
+                          : 'Pending settlement',
+                      isDark: isDark,
+                      highlightPrimary: true,
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+
+          // ── Optional Note Banner ─────────────────────────────────────────
+          if (booking.ownerNote != null && booking.ownerNote!.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF0F171E)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF263340)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 16, color: Color(0xFF007A85)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Owner note: "${booking.ownerNote}"',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontStyle: FontStyle.italic,
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          ],
+
+          // ── Action Bar for Pending Requests ──────────────────────────────
+          if (isPending) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF131B23)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(16),
+                  bottomRight: Radius.circular(16),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF263340)
+                        : const Color(0xFFF1F5F9),
+                  ),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _showWebResponseModal(
+                      context,
+                      booking: booking,
+                      isAccepting: false,
+                      ctrl: ctrl,
+                      isDark: isDark,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    label: const Text('Reject Request'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.error),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    onPressed: () => _showWebResponseModal(
+                      context,
+                      booking: booking,
+                      isAccepting: true,
+                      ctrl: ctrl,
+                      isDark: isDark,
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 16),
+                    label: const Text('Accept Booking'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 22, vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  void _showWebResponseDialog(
-    BuildContext ctx,
-    BookingModel booking,
-    bool isAccepting,
-    BookingController ctrl,
-  ) {
+  Widget _buildDetailTile({
+    required IconData icon,
+    required String title,
+    required String primaryText,
+    required String secondaryText,
+    required bool isDark,
+    bool highlightPrimary = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF007A85).withOpacity(0.08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 18, color: const Color(0xFF007A85)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                primaryText,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: highlightPrimary
+                      ? const Color(0xFF007A85)
+                      : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                secondaryText,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showWebResponseModal(
+    BuildContext context, {
+    required BookingModel booking,
+    required bool isAccepting,
+    required BookingController ctrl,
+    required bool isDark,
+  }) {
     final noteCtrl = TextEditingController();
 
     showDialog(
-      context: ctx,
-      builder: (_) => AlertDialog(
-        title: Text(isAccepting ? 'Accept Booking' : 'Reject Booking'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF19222C) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
           children: [
-            Text(
-              isAccepting
-                  ? 'Accept booking request from ${booking.studentName}?'
-                  : 'Reject booking request from ${booking.studentName}?',
+            Icon(
+              isAccepting ? Icons.check_circle_rounded : Icons.cancel_rounded,
+              color: isAccepting ? const Color(0xFF059669) : AppColors.error,
+              size: 24,
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: noteCtrl,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: isAccepting
-                    ? 'Optional: welcome message...'
-                    : 'Optional: reason for rejection...',
-                border: const OutlineInputBorder(),
+            const SizedBox(width: 10),
+            Text(
+              isAccepting ? 'Accept Booking Request' : 'Reject Booking Request',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
               ),
             ),
           ],
         ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isAccepting
+                    ? 'Are you sure you want to accept ${booking.studentName}\'s booking for ${booking.hostelName}?'
+                    : 'Are you sure you want to reject ${booking.studentName}\'s booking request?',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: noteCtrl,
+                maxLines: 3,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                ),
+                decoration: InputDecoration(
+                  labelText: isAccepting ? 'Welcome message (optional)' : 'Reason for rejection (optional)',
+                  hintText: isAccepting
+                      ? 'e.g. Room key can be collected from reception...'
+                      : 'e.g. Selected room is currently under maintenance...',
+                  filled: true,
+                  fillColor: isDark ? const Color(0xFF0F171E) : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: isDark ? const Color(0xFF263340) : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -261,39 +1109,16 @@ class _WebBookingList extends StatelessWidget {
                 isAccepting
                     ? AppConstants.bookingConfirmed
                     : AppConstants.bookingRejected,
-                note: noteCtrl.text.isNotEmpty ? noteCtrl.text : null,
+                note: noteCtrl.text.trim().isNotEmpty ? noteCtrl.text.trim() : null,
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: isAccepting ? AppColors.success : AppColors.error,
+              backgroundColor: isAccepting ? const Color(0xFF059669) : AppColors.error,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text(isAccepting ? 'Accept' : 'Reject'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WebDetailItem extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _WebDetailItem({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Text('$label: ',
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 13)),
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600, fontSize: 13)),
+            child: Text(isAccepting ? 'Confirm Acceptance' : 'Reject Booking'),
           ),
         ],
       ),
